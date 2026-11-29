@@ -71,8 +71,9 @@ deployment without rebuilding. A flag on the command line wins over the variable
 ## Files that run on a common command (opt-in)
 
 `files.write` always refuses files a tool runs with no command at all: `.envrc`, git hook
-managers' configs, `.vscode/tasks.json`, `.vscode/settings.json`, `*.code-workspace` files and the rest of the built-in list (issue #155,
-tier 1). It does not refuse files that run when someone types a common command, such as
+managers' configs, `.vscode/tasks.json`, `.vscode/settings.json` and the rest of the built-in list (issue #155,
+tier 1). It also refuses `*.code-workspace` files, which carry the same settings and tasks
+but apply only when someone opens the file (issue #270). It does not refuse files that run when someone types a common command, such as
 `conftest.py` (on `pytest`), `package.json` scripts (on `npm install`), `setup.py` (on
 `pip install`) or a `Makefile` (on `make`). Agents edit these legitimately and often, so
 refusing them by default would make the tool much less useful; but an agent steered by
