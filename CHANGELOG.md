@@ -12,6 +12,8 @@ Each line cites the pull request that made the change.
 
 - **`files.write` refuses `.vscode/settings.json`** without the `files:protected_writes` grant (#155). Workspace settings can name executables VS Code and its extensions run, such as a linter's `executablePath`, and Restricted Mode does not apply in a folder the user has trusted. `.vscode/launch.json` and `.vscode/extensions.json` stay writable.
 
+- **`files.write` refuses `*.code-workspace` files** without the `files:protected_writes` grant (#270). A VS Code or VSCodium workspace file carries the same `settings` and `tasks` blocks as `.vscode/`. Only the file's own name is matched, so `notes.code-workspace.md` and a directory named `x.code-workspace` stay writable.
+
 ### Added
 
 - **A documented `LIMINAL_FILES_PROTECTED_PATTERNS` recipe for build and test files** (#155, tier 2): `conftest.py`, `pytest.ini`, `tox.ini`, `noxfile.py`, `setup.py`, `setup.cfg`, `pyproject.toml`, `package.json`, `Makefile`, `GNUmakefile`, `justfile` and `.justfile` run code on a common command, so an operator whose agents don't edit them can refuse them. Opt-in and off by default; see docs/running.md. The `files` docstring says why they are not built in.

@@ -517,6 +517,9 @@ async def test_more_code_execution_paths_are_refused(tmp_path, rel: str) -> None
         "sub/.VSCode/Tasks.JSON",
         ".vscode/settings.json",
         "sub/.VSCode/Settings.JSON",
+        "project.code-workspace",
+        "sub/Team.Code-Workspace",
+        ".code-workspace",
         ".pre-commit-config.yaml",
         "sub/.Pre-Commit-Config.yaml",
         "lefthook.yml",
@@ -591,6 +594,10 @@ async def test_granted_scope_lifts_the_developer_tool_gate(tmp_path) -> None:
         "roorules",
         ".roorules.bak",
         "gemini/settings.json",
+        "x.code-workspace.md",
+        "x.code-workspace.bak",
+        "code-workspace",
+        "foo.code-workspace/notes.md",
     ],
 )
 async def test_neighbours_of_the_new_paths_still_write(tmp_path, rel: str) -> None:

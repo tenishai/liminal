@@ -150,6 +150,15 @@ PROTECTED_DIR_PAIRS: frozenset[tuple[str, str]] = frozenset(
         (".devin", "rules"),
     }
 )
+# File-name suffixes, matched against the file's own name only, so a directory
+# that happens to carry the suffix stays writable. A VS Code (or VSCodium)
+# multi-root workspace file, `<name>.code-workspace`, holds `settings`, `tasks`
+# and `launch` blocks: the payload refused above in `.vscode/settings.json` and
+# `.vscode/tasks.json` (#270). It applies only once someone opens that file, and
+# VS Code's docs (checked 2026-11-28) don't say how Workspace Trust treats one,
+# so it is refused for the payload, not for a proven autorun. Agents have little
+# reason to write one, so the cost of refusing is small.
+PROTECTED_SUFFIXES: tuple[str, ...] = (".code-workspace",)
 # Built-in fnmatch patterns, checked like the operator's (see
 # `_pattern_match`): Roo Code's per-mode single-file rules.
 BUILTIN_PROTECTED_PATTERNS: tuple[str, ...] = (".roorules-*",)
@@ -160,7 +169,7 @@ BUILTIN_PROTECTED_PATTERNS: tuple[str, ...] = (".roorules-*",)
 _EXEC_NAMES: frozenset[str] = frozenset(
     {".mcp.json", ".claude.json", ".git/", ".git", ".gemini/", ".vscode/mcp.json",
      ".envrc", ".pre-commit-config.yaml", ".husky/", ".vscode/tasks.json",
-     ".vscode/settings.json"}
+     ".vscode/settings.json", "*.code-workspace"}
     | _LEFTHOOK_CONFIGS
 )
 
@@ -652,6 +661,8 @@ def _protected_match(path: Path, extra_patterns: list[str] | None = None) -> str
         return parts[-1]
     if len(parts) >= 2 and (parts[-2], parts[-1]) in PROTECTED_FILE_PAIRS:
         return f"{parts[-2]}/{parts[-1]}"
+    if parts and parts[-1].endswith(PROTECTED_SUFFIXES):
+        return "*" + next(s for s in PROTECTED_SUFFIXES if parts[-1].endswith(s))
     for part in parts[:-1]:
         if part in PROTECTED_DIRS:
             return f"{part}/"
