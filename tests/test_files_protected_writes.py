@@ -543,6 +543,21 @@ async def test_developer_tool_autorun_paths_are_refused(tmp_path, rel: str) -> N
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    "rel", ["project.code-workspace", "sub/Team.Code-Workspace", ".code-workspace"]
+)
+async def test_vscode_workspace_files_are_refused(tmp_path, rel: str) -> None:
+    """#270: not an autorun path like the tier-1 list above (VS Code applies a
+    workspace file only when someone opens it), but it carries the same settings
+    and tasks blocks as `.vscode/`, so it is refused and worded the same way."""
+    result = await _write(_handler(tmp_path), f"{tmp_path}/{rel}")
+    assert result.is_error is True
+    assert EXEC_REFUSAL in result.error
+    assert "requires operator grant" in result.error
+    assert [p for p in tmp_path.rglob("*")] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     "rel",
     [
         ".envrc.example",
@@ -591,6 +606,10 @@ async def test_granted_scope_lifts_the_developer_tool_gate(tmp_path) -> None:
         "roorules",
         ".roorules.bak",
         "gemini/settings.json",
+        "x.code-workspace.md",
+        "x.code-workspace.bak",
+        "code-workspace",
+        "foo.code-workspace/notes.md",
     ],
 )
 async def test_neighbours_of_the_new_paths_still_write(tmp_path, rel: str) -> None:
