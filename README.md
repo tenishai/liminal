@@ -4,10 +4,10 @@ liminal is an MCP gateway: one MCP connection per agent, many tool handlers behi
 
 [![CI](https://github.com/tenishai/liminal/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/tenishai/liminal/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/tenishai/liminal)](https://github.com/tenishai/liminal/releases)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tenishai/liminal/blob/main/LICENSE)
 [![Status](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#status)
 
-![liminal lists its handlers, serves them on one endpoint, and answers a tool call](docs/img/serve.svg)
+![liminal lists its handlers, serves them on one endpoint, and answers a tool call](https://raw.githubusercontent.com/tenishai/liminal/main/docs/img/serve.svg)
 
 ## Overview
 
@@ -40,6 +40,16 @@ agents' grants and reads the call audit, and
 New here, or asking an agent what this is? Run `liminal guide welcome`: it ships in
 the package and covers every mode, handler and extra with why you'd pick it.
 
+## Install
+
+liminal is on PyPI as `tenish-liminal` (Python 3.12 or newer):
+
+```bash
+pip install tenish-liminal
+```
+
+The quickstart below installs from a clone, for development.
+
 ## Quickstart
 
 You need git and Python 3.12 or newer (on Debian and Ubuntu, `python3-venv` too).
@@ -67,9 +77,9 @@ claude mcp add --transport http liminal http://127.0.0.1:9100/mcp
 `scratchpad` and `web` work straight away. `notify` needs `LIMINAL_NOTIFY_WEBHOOK_URL`,
 `files` refuses every call until you grant it paths, and `memory` needs techne and
 `LIMINAL_MEMORY_DB`; `curl http://127.0.0.1:9100/healthz` flags all three as
-`unconfigured` until they have it. [docs/running.md](docs/running.md) covers those
+`unconfigured` until they have it. [docs/running.md](https://github.com/tenishai/liminal/blob/main/docs/running.md) covers those
 grants, JWT auth for production and deploying through gojira;
-[docs/install.md](docs/install.md) covers the `memory` extra and the image.
+[docs/install.md](https://github.com/tenishai/liminal/blob/main/docs/install.md) covers the `memory` extra and the image.
 
 ## How it works
 
@@ -130,7 +140,7 @@ greet = "mypackage.greet:get_handler"
 ```
 
 That's the mechanism. Before you write a real handler, read
-[`docs/writing-a-handler.md`](docs/writing-a-handler.md) — the things
+[`docs/writing-a-handler.md`](https://github.com/tenishai/liminal/blob/main/docs/writing-a-handler.md) — the things
 (`ctx.extra`'s security contract, the optional `startup`/`shutdown`/`status`
 hooks, silent discovery failure, a scope-gating footgun, the testing convention) that this sketch doesn't cover and that
 you'd otherwise have to find in source.
@@ -155,34 +165,33 @@ Pre-alpha. Seven built-in handlers ship (`scratchpad`, `files`, `web`, `memory`,
 exist). The call audit, JWT auth in single-cabal and sovereign modes, revocation, the
 credential flow, federated targets and the sync and async client library all work.
 Network, DNS, file and SQLite work is awaited or run in a worker thread, and the
-gateway is SSRF-hardened. [docs/what-works.md](docs/what-works.md) has each of these in
+gateway is SSRF-hardened. [docs/what-works.md](https://github.com/tenishai/liminal/blob/main/docs/what-works.md) has each of these in
 detail. Run `pytest -q` for the current suite (1053 passed, 2 skipped on 2026-11-23 at
 3e3ac92, Python 3.12, `pip install -e ".[dev]"`, techne not installed: the
 memory-handler module skips).
 
-Not yet: the distribution (`tenish-liminal`) is not on PyPI, so installs come from a
-clone or a git tag; `notify` has a generic webhook transport (it POSTs a fixed
+Not yet: `notify` has a generic webhook transport (it POSTs a fixed
 JSON body) and a stdout one behind `LIMINAL_NOTIFY_STDOUT=1`; there are no Slack, Discord or
 email transports.
 
 ## Documentation
 
 - `liminal guide welcome`: the guide that ships in the package
-- [docs/running.md](docs/running.md): `liminal serve`, its environment, auth, and deploying through gojira
-- [docs/install.md](docs/install.md): clean-machine install, the `memory` extra, building the image
-- [docs/what-works.md](docs/what-works.md): what the gateway does today, feature by feature
-- [docs/writing-a-handler.md](docs/writing-a-handler.md): what a handler author needs to know
-- [docs/cabal-handler.md](docs/cabal-handler.md): the `cabal` handler
-- [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/arch/](docs/arch/): a map of the code, for people and coding agents
-- [docs/design.md](docs/design.md): the original proposal; the implementation has diverged
-- [CHANGELOG.md](CHANGELOG.md): releases
-- [SECURITY.md](SECURITY.md): how to report a vulnerability
+- [docs/running.md](https://github.com/tenishai/liminal/blob/main/docs/running.md): `liminal serve`, its environment, auth, and deploying through gojira
+- [docs/install.md](https://github.com/tenishai/liminal/blob/main/docs/install.md): clean-machine install, the `memory` extra, building the image
+- [docs/what-works.md](https://github.com/tenishai/liminal/blob/main/docs/what-works.md): what the gateway does today, feature by feature
+- [docs/writing-a-handler.md](https://github.com/tenishai/liminal/blob/main/docs/writing-a-handler.md): what a handler author needs to know
+- [docs/cabal-handler.md](https://github.com/tenishai/liminal/blob/main/docs/cabal-handler.md): the `cabal` handler
+- [ARCHITECTURE.md](https://github.com/tenishai/liminal/blob/main/ARCHITECTURE.md) and [docs/arch/](https://github.com/tenishai/liminal/tree/main/docs/arch/): a map of the code, for people and coding agents
+- [docs/design.md](https://github.com/tenishai/liminal/blob/main/docs/design.md): the original proposal; the implementation has diverged
+- [CHANGELOG.md](https://github.com/tenishai/liminal/blob/main/CHANGELOG.md): releases
+- [SECURITY.md](https://github.com/tenishai/liminal/blob/main/SECURITY.md): how to report a vulnerability
 
 ## Contributing
 
-Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup,
+Issues and pull requests are welcome. [CONTRIBUTING.md](https://github.com/tenishai/liminal/blob/main/CONTRIBUTING.md) has the setup,
 the checks CI runs and the sign-off every commit needs; the
-[Code of Conduct](CODE_OF_CONDUCT.md) applies to everyone taking part.
+[Code of Conduct](https://github.com/tenishai/liminal/blob/main/CODE_OF_CONDUCT.md) applies to everyone taking part.
 
 ## How this was built
 
@@ -198,4 +207,4 @@ have had AI help.
 
 Copyright (c) 2026 tenish and the liminal contributors
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/tenishai/liminal/blob/main/LICENSE).

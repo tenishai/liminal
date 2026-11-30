@@ -57,9 +57,9 @@ techne's main from the tag; the script compares commits. `TECHNE_ANY=1` skips th
 script and `--build-arg TECHNE_ANY_VERSION=1` skips the build's check, for building
 against whatever `../techne` has checked out.
 
-The distribution is named `tenish-liminal` (not yet published to PyPI); the
-import package and the CLI command are still `liminal`. To install a tagged release
-straight from git:
+The distribution is named `tenish-liminal` on PyPI (`pip install tenish-liminal`);
+the import package and the CLI command are still `liminal`. To install a tagged release
+straight from git instead:
 
 ```bash
 pip install "tenish-liminal @ git+https://github.com/tenishai/liminal.git@<tag>"
