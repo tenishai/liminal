@@ -78,9 +78,11 @@ high or critical vulnerability with a fix (ignores, each with its reason, go in
 `.grype.yaml`); then `ghcr.io/tenishai/liminal:vX.Y.Z` and `:<short sha>` are pushed for
 linux/amd64 and linux/arm64 with an SBOM and provenance, and the GitHub release is created
 from this version's CHANGELOG section with the SBOM, its checksum and the image digest.
-Last, the `pypi` job builds the sdist and wheel at the tag, checks them with `twine check
---strict`, and uploads them to pypi.org as `tenish-liminal` by Trusted Publishing, in the
-`pypi` environment, with no token stored in the repository.
+Last, the `pypi-build` job builds the sdist and wheel at the tag and checks them with
+`twine check --strict`, with no token it could use, and the `pypi` job uploads those files
+to pypi.org as `tenish-liminal` by Trusted Publishing, in the `pypi` environment, with no
+token stored in the repository. The publishing job runs nothing of its own: the build fetches
+unpinned packages from PyPI, so it is kept away from the upload token.
 
 A dry run from a branch builds, checks and scans the image, builds and checks the package,
 and publishes nothing:

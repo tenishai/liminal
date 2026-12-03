@@ -262,8 +262,14 @@ def test_pypi_goes_last_by_trusted_publishing_and_only_from_a_tag():
     jobs = yaml.safe_load(RELEASE.read_text())["jobs"]
     oidc = [name for name, job in jobs.items() if job.get("permissions", {}).get("id-token")]
     assert oidc == ["pypi"], f"only the pypi job may mint an OIDC token, not {oidc}"
-    pypi = jobs["pypi"]
-    assert {"checks", "release"} <= set(pypi["needs"]), "PyPI goes after the tests and the release"
+    build, pypi = jobs["pypi-build"], jobs["pypi"]
+    assert {"checks", "release"} <= set(build["needs"]), "PyPI goes after the tests and the release"
+    assert pypi["needs"] == ["pypi-build"]
+    assert build["permissions"] == {"contents": "read"}, "the build runs unpinned code: no token"
+    # The publishing job runs no script of its own, so no build dependency runs where the
+    # OIDC token can be minted (pypa/gh-action-pypi-publish's README).
+    assert [s for s in pypi["steps"] if "run" in s] == []
+    assert pypi.get("if") == "github.ref_type == 'tag'", "a dry run never asks for the token"
     assert pypi["environment"]["name"] == "pypi", "the trusted publisher names this environment"
     action = "pypa/gh-action-pypi-publish@"
     publish = [s for s in pypi["steps"] if s.get("uses", "").startswith(action)]
@@ -291,7 +297,7 @@ mkdir -p dist
     ],
 )
 def test_the_pypi_build_refuses_files_that_dont_carry_the_tags_version(tmp_path, ref_type, ref_name, built, passes):
-    [build] = [s for s in yaml.safe_load(RELEASE.read_text())["jobs"]["pypi"]["steps"]
+    [build] = [s for s in yaml.safe_load(RELEASE.read_text())["jobs"]["pypi-build"]["steps"]
                if s.get("name", "").startswith("Build the sdist and wheel")]
     (tmp_path / "bin").mkdir()
     for tool, body in {"uv": FAKE_BUILD, "uvx": "#!/bin/sh\nexit 0\n", "git": "#!/bin/sh\necho 0\n",
