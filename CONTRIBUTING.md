@@ -33,7 +33,9 @@ A few things worth knowing before you spend effort:
   `import techne`. To run the memory tests, install a techne checkout next to this
   one with `pip install -e ../techne`.
 - **mypy** is configured (`strict = true`) but CI does not run it.
-- **Releasing** is by hand; [RELEASING.md](RELEASING.md) has the steps.
+- **Releasing** starts with a tag pushed by hand, which publishes the image, the GitHub
+  release and the package on pypi.org; [RELEASING.md](RELEASING.md) has the steps and what
+  is still done by hand.
 - **AGENTS.md** is the context file for AI coding agents, and `CLAUDE.md` bridges
   to it. A rule an agent must follow belongs there, not only here.
 

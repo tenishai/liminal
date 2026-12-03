@@ -78,14 +78,19 @@ high or critical vulnerability with a fix (ignores, each with its reason, go in
 `.grype.yaml`); then `ghcr.io/tenishai/liminal:vX.Y.Z` and `:<short sha>` are pushed for
 linux/amd64 and linux/arm64 with an SBOM and provenance, and the GitHub release is created
 from this version's CHANGELOG section with the SBOM, its checksum and the image digest.
+Last, the `pypi` job builds the sdist and wheel at the tag, checks them with `twine check
+--strict`, and uploads them to pypi.org as `tenish-liminal` by Trusted Publishing, in the
+`pypi` environment, with no token stored in the repository.
 
 A dry run from a branch builds, checks and scans the image, builds and checks the package,
 and publishes nothing:
 `gh workflow run release.yml --ref main`. Re-running from a tag whose image is already on
 ghcr checks the published image instead of pushing a new digest under the same tag.
 
-pypi.org needs nothing by hand: the workflow's `pypi` job uploads the sdist and wheel after
-the GitHub release. The wheel on `https://pypi.tenish.ai/simple` is still published by hand,
+pypi.org needs one setup, done once by a PyPI owner of `tenish-liminal`: a trusted publisher
+for owner `tenishai`, repository `liminal`, workflow `release.yml`, environment `pypi`.
+Without it the upload fails and the image and GitHub release stand; once it exists, re-run
+from the tag, which skips files PyPI already has. The wheel on `https://pypi.tenish.ai/simple` is still published by hand,
 after the tag. A
 maintainer builds the wheel from the tag twice, with `SOURCE_DATE_EPOCH` set to the tag
 commit's time and checks that the hashes match; publishes it with the index's publish script
