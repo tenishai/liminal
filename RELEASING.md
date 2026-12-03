@@ -1,8 +1,10 @@
 # Releasing liminal
 
 A liminal release is a version bump in a pull request and a tag on the merge commit. The
-tag runs `.github/workflows/release.yml`, which publishes the image and creates the GitHub
-release (see Publish); the wheel is still published by hand. This file records what the last releases did, so the next one does not rely
+tag runs `.github/workflows/release.yml`, which publishes the image, creates the GitHub
+release, and publishes the sdist and wheel to pypi.org as `tenish-liminal` by Trusted
+Publishing (see Publish); the wheel on the GitHub release and on the tenish index is still
+published by hand. This file records what the last releases did, so the next one does not rely
 on memory. It is short on purpose; `AGENTS.md` has the one-paragraph rule.
 
 Release order across the suite: techne first, then liminal, then cabal. liminal's `memory`
@@ -76,12 +78,22 @@ high or critical vulnerability with a fix (ignores, each with its reason, go in
 `.grype.yaml`); then `ghcr.io/tenishai/liminal:vX.Y.Z` and `:<short sha>` are pushed for
 linux/amd64 and linux/arm64 with an SBOM and provenance, and the GitHub release is created
 from this version's CHANGELOG section with the SBOM, its checksum and the image digest.
+Last, the `pypi-build` job builds the sdist and wheel at the tag and checks them with
+`twine check --strict`, with no token it could use, and the `pypi` job uploads those files
+to pypi.org as `tenish-liminal` by Trusted Publishing, in the `pypi` environment, with no
+token stored in the repository. The publishing job runs nothing of its own: the build fetches
+unpinned packages from PyPI, so it is kept away from the upload token.
 
-A dry run from a branch builds, checks and scans and publishes nothing:
+A dry run from a branch builds, checks and scans the image, builds and checks the package,
+and publishes nothing:
 `gh workflow run release.yml --ref main`. Re-running from a tag whose image is already on
 ghcr checks the published image instead of pushing a new digest under the same tag.
 
-The wheel on `https://pypi.tenish.ai/simple` is still published by hand, after the tag. A
+pypi.org needs one setup, done once by a PyPI owner of `tenish-liminal`: a trusted publisher
+for owner `tenishai`, repository `liminal`, workflow `release.yml`, environment `pypi`.
+Without it the upload fails and the image and GitHub release stand; once it exists, re-run
+from the tag, which skips files PyPI already has. The wheel on `https://pypi.tenish.ai/simple` is still published by hand,
+after the tag. A
 maintainer builds the wheel from the tag twice, with `SOURCE_DATE_EPOCH` set to the tag
 commit's time and checks that the hashes match; publishes it with the index's publish script
 (maintainers only); checks the sha256 in the index metadata; and attaches the wheel and its
