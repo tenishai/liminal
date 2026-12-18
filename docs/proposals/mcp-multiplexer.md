@@ -87,7 +87,7 @@ A typed `TargetSpec` union, shaped like agentgateway's `McpTargetSpec` for swapp
 [[target]]
 name = "jira"
 transport = "http"                     # http | stdio
-address = "https://jira-mcp.internal"
+url = "https://jira-mcp.internal/mcp"
 trust = "untrusted"                    # default for http/stdio
 on_untrusted = "flag"                  # flag | strip | block
 identity = "forward"                   # forward | none  (http only)

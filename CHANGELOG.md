@@ -14,7 +14,14 @@ Each line cites the pull request that made the change.
 
 - **`files.write` refuses `*.code-workspace` files** without the `files:protected_writes` grant (#270). A VS Code or VSCodium workspace file carries the same `settings` and `tasks` blocks as `.vscode/`. Only the file's own name is matched, so `notes.code-workspace.md` and a directory named `x.code-workspace` stay writable.
 
+### Upgrading
+
+- **A live target stored with `url` cannot be read by an older liminal.** A gateway rolled back to a version before `url` logs `live_targets.stored_spec_invalid` for such a row at boot and serves without it; the row is kept, and comes back when the gateway moves forward again. Nothing changes for a target that still uses `address`.
+- **`address` is deprecated.** It keeps working and still gets `/mcp` appended, so no file or stored target has to change now. Loading a target that uses it logs `target.address_deprecated` with the `url` that says the same thing; copy that value into `url` and remove `address`.
+
 ### Added
+
+- **A target's `url` is called exactly as written** (#279). An HTTP target could only be an MCP server whose endpoint ended in `/mcp`: `address` was a base URL and the client appended `/mcp` to it, so a server on a path of its own, such as `https://tools.example.com/mcp/reports`, was called at `/mcp/reports/mcp`. `url` is the server's endpoint. Nothing is appended, stripped or normalised, for calls, notifications and the session close alike. A target sets `url` or `address`, never both; `url` must be one absolute `http(s)` URL with no spaces and no fragment. It works in `targets.toml` and through `PUT /admin/targets/{name}`, and `GET /admin/targets` shows it as stored. `AsyncMCPClient` and `MCPClient` take `url=` beside `base_url`, which is unchanged.
 
 - **A release tag publishes the package to PyPI.** `release.yml` has a `pypi` job that uploads the sdist and wheel, built at the tag and checked with `twine check --strict`, to `tenish-liminal` by Trusted Publishing, after the image and the GitHub release. Before this, a version reached PyPI only when someone uploaded it by hand.
 

@@ -10,7 +10,7 @@ One ``TargetSpec`` describes one federated target:
     [[target]]
     name = "jira"
     transport = "http"          # http | stdio
-    address = "https://jira-mcp.internal"   # base URL; the client appends /mcp
+    url = "https://jira-mcp.internal/mcp"   # the MCP endpoint, called as written
     trust = "untrusted"         # trusted | untrusted (default untrusted for http/stdio)
     on_untrusted = "flag"       # flag | strip | block
     identity = "forward"        # forward | none  (http only)
@@ -50,6 +50,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from typing import Any, Literal, get_args
+
+import structlog
+
+log = structlog.get_logger(__name__)
 
 Transport = Literal["http", "stdio"]
 Trust = Literal["trusted", "untrusted"]
@@ -113,9 +117,16 @@ class TargetSpec:
             (``"{name}.{tool}"``). Must be non-empty and contain no ``.``.
         transport: ``"http"`` (Streamable-HTTP MCP upstream) or ``"stdio"``
             (spawned MCP child — Stage B; config is validated here now).
-        address: The upstream's base URL (required for ``http``), without
-            the ``/mcp`` path: the MCP client appends it, so an address that
-            already ends in ``/mcp`` posts to ``/mcp/mcp`` (#69).
+        url: The upstream's MCP endpoint, called exactly as written: nothing
+            is appended, stripped or normalised, so a server on any path
+            (``https://host/mcp/reports``) is a valid target. An ``http``
+            target gives this or ``address``, never both.
+        address: Deprecated, kept so existing configuration and stored live
+            targets go on working. The upstream's base URL without the
+            ``/mcp`` path: ``/mcp`` is appended, so an address that already
+            ends in ``/mcp`` posts to ``/mcp/mcp`` (#69). Write ``url``
+            instead; loading a target that uses ``address`` logs the ``url``
+            that says the same thing.
         command: The child process argv (required for ``stdio``).
         trust: ``"trusted"`` | ``"untrusted"``. ``http``/``stdio`` default to
             ``"untrusted"`` so their catalogs are inspected at ingest.
@@ -226,6 +237,7 @@ class TargetSpec:
 
     name: str
     transport: Transport = "http"
+    url: str = ""
     address: str = ""
     command: tuple[str, ...] = ()
     trust: Trust = "untrusted"
@@ -460,10 +472,21 @@ class TargetSpec:
                     )
 
         if self.transport == "http":
-            if not self.address:
+            if self.url and self.address:
                 raise TargetConfigError(
-                    f"target {self.name!r}: http transport requires an address"
+                    f"target {self.name!r}: set url or address, not both. url is "
+                    "the MCP endpoint, called as written; address is the older "
+                    "form, a base URL that gets /mcp appended. Keep url and "
+                    "remove address"
                 )
+            if not self.url and not self.address:
+                raise TargetConfigError(
+                    f"target {self.name!r}: http transport requires a url, the "
+                    "upstream's full MCP endpoint (or the deprecated address, a "
+                    "base URL that gets /mcp appended)"
+                )
+            if self.url:
+                self._check_url()
         elif self.transport == "stdio":
             if not self.command:
                 raise TargetConfigError(
@@ -507,6 +530,33 @@ class TargetSpec:
                     f"target {self.name!r}: stdio targets cannot set "
                     "catalog_token_provider — there is no HTTP request to carry it"
                 )
+
+    @property
+    def endpoint(self) -> str:
+        """The URL every request to this ``http`` target goes to: ``url`` as
+        written, else ``address`` with ``/mcp`` on the end (the older form)."""
+        return self.url or f"{self.address.rstrip('/')}/mcp"
+
+    def _check_url(self) -> None:
+        """``url`` is an absolute http(s) URL with nothing around it. It is
+        checked, never repaired: what is written is what is called."""
+        url = self.url
+        if not isinstance(url, str) or url != url.strip() or any(c.isspace() for c in url):
+            raise TargetConfigError(
+                f"target {self.name!r}: url {url!r} must be one URL with no spaces"
+            )
+        scheme, sep, rest = url.partition("://")
+        host = rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+        if not sep or scheme.lower() not in ("http", "https") or not host:
+            raise TargetConfigError(
+                f"target {self.name!r}: url {url!r} must be the upstream's full "
+                "MCP endpoint, starting with https:// (or http://)"
+            )
+        if "#" in url:
+            raise TargetConfigError(
+                f"target {self.name!r}: url {url!r} carries a fragment, which is "
+                "never sent to a server; remove it"
+            )
 
     def _check_header_table(self, table: str, mapping: object) -> None:
         """``credential_headers`` / ``catalog_headers_env``: a table of HTTP
@@ -582,5 +632,10 @@ def load_target_specs(raw_targets: list[dict[str, Any]]) -> list[TargetSpec]:
                 f"[[target]] #{i} ({raw.get('name')!r}): {exc}"
             ) from exc
         spec.validate()
+        if spec.transport == "http" and spec.address:
+            log.warning(
+                "target.address_deprecated", target=spec.name, url=spec.endpoint,
+                msg="address is deprecated: set url to the endpoint shown and remove address",
+            )
         specs.append(spec)
     return specs
