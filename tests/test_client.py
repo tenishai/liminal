@@ -273,3 +273,26 @@ def test_sync_transport_error_is_not_self_prefixed() -> None:
     with pytest.raises(MCPTransportError) as info:
         c.list_tools()
     assert str(info.value) == "ConnectError: All connection attempts failed"
+
+
+def test_a_client_given_a_url_calls_it_as_written() -> None:
+    """Contract: `url` is the endpoint, used exactly; `base_url` still gets
+    `/mcp` appended; a client takes one of the two."""
+    seen: list[str] = []
+    inner = _sync_mock_handler()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return inner(request)
+
+    def http() -> httpx.Client:
+        return httpx.Client(transport=httpx.MockTransport(handler))
+
+    MCPClient(url="http://test/mcp/reports", token_provider=lambda: "t", http_client=http()).list_tools()
+    assert set(seen) == {"http://test/mcp/reports"}, seen
+    seen.clear()
+    MCPClient("http://test/base/", token_provider=lambda: "t", http_client=http()).list_tools()
+    assert set(seen) == {"http://test/base/mcp"}, seen
+    for kwargs in ({}, {"base_url": "http://test", "url": "http://test/mcp"}, {"url": ""}):
+        with pytest.raises(ValueError, match="url"):
+            AsyncMCPClient(token_provider=lambda: "t", **kwargs)

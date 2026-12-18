@@ -370,6 +370,27 @@ def _result_or_raise(body: dict[str, Any]) -> dict[str, Any]:
     return body.get("result") or {}
 
 
+def endpoint_url(base_url: str | None, url: str | None) -> str:
+    """The one URL every request of a client goes to.
+
+    ``url`` is the server's MCP endpoint and is used exactly as written:
+    nothing is appended, stripped or normalised, so a server on any path
+    (``https://host/mcp/reports``) is reachable. ``base_url`` is the older
+    form: the endpoint is ``base_url`` with ``/mcp`` on the end. Exactly one
+    of the two is given."""
+    if (base_url is None) == (url is None):
+        raise ValueError(
+            "an MCP client takes exactly one of url (the endpoint, used as written) "
+            "and base_url (\"/mcp\" is appended)"
+        )
+    if url is not None:
+        if not url:
+            raise ValueError("url is empty: give the server's full MCP endpoint")
+        return url
+    assert base_url is not None
+    return f"{base_url.rstrip('/')}/mcp"
+
+
 class _RequestHeaders:
     """Header assembly shared by both clients."""
 
@@ -435,7 +456,11 @@ class AsyncMCPClient(_RequestHeaders):
     """Async MCP client.
 
     Args:
-        base_url: e.g. ``http://liminal:9100``.
+        base_url: e.g. ``http://liminal:9100``; requests go to ``base_url``
+            with ``/mcp`` on the end. Give this or ``url``, never both.
+        url: the server's MCP endpoint, used exactly as written, for a server
+            that is not at ``/mcp`` (``https://host/mcp/reports``). Every
+            request goes there: calls, notifications and the session DELETE.
         token_provider: no-arg callable that returns the current bearer
             token. Invoked per request.
         http_client: optional pre-built httpx.AsyncClient (useful for
@@ -462,8 +487,9 @@ class AsyncMCPClient(_RequestHeaders):
 
     def __init__(
         self,
-        base_url: str,
+        base_url: str | None = None,
         *,
+        url: str | None = None,
         token_provider: Callable[[], str],
         http_client: httpx.AsyncClient | None = None,
         client_name: str = "liminal-client",
@@ -477,7 +503,7 @@ class AsyncMCPClient(_RequestHeaders):
         if auth_scheme not in AUTH_SCHEMES:
             raise ValueError(f"auth_scheme {auth_scheme!r} must be one of {list(AUTH_SCHEMES)}")
         self._static_headers = dict(static_headers or {})
-        self._base_url = base_url.rstrip("/")
+        self._endpoint = endpoint_url(base_url, url)
         self._token = token_provider
         self._auth_scheme = auth_scheme
         self._owned_client = http_client is None
@@ -553,7 +579,7 @@ class AsyncMCPClient(_RequestHeaders):
         headers = self._headers(auth=True)
         headers[SESSION_HEADER] = sid
         try:
-            await self._http.delete(f"{self._base_url}/mcp", headers=headers)
+            await self._http.delete(self._endpoint, headers=headers)
         except httpx.HTTPError:
             pass
 
@@ -633,7 +659,7 @@ class AsyncMCPClient(_RequestHeaders):
         sent = headers.get(SESSION_HEADER)
         try:
             async with self._http.stream(
-                "POST", f"{self._base_url}/mcp", json=envelope, headers=headers
+                "POST", self._endpoint, json=envelope, headers=headers
             ) as resp:
                 expired = self._expired(sent, resp)
                 if expired is not None:
@@ -682,7 +708,7 @@ class AsyncMCPClient(_RequestHeaders):
             headers.update(extra_headers)
         try:
             await self._http.post(
-                f"{self._base_url}/mcp", json=envelope, headers=headers
+                self._endpoint, json=envelope, headers=headers
             )
         except httpx.HTTPError:
             # Notifications are fire-and-forget; we don't want to fail
@@ -698,8 +724,9 @@ class MCPClient(_RequestHeaders):
 
     def __init__(
         self,
-        base_url: str,
+        base_url: str | None = None,
         *,
+        url: str | None = None,
         token_provider: Callable[[], str],
         http_client: httpx.Client | None = None,
         client_name: str = "liminal-client",
@@ -713,7 +740,7 @@ class MCPClient(_RequestHeaders):
         if auth_scheme not in AUTH_SCHEMES:
             raise ValueError(f"auth_scheme {auth_scheme!r} must be one of {list(AUTH_SCHEMES)}")
         self._static_headers = dict(static_headers or {})
-        self._base_url = base_url.rstrip("/")
+        self._endpoint = endpoint_url(base_url, url)
         self._token = token_provider
         self._auth_scheme = auth_scheme
         self._owned_client = http_client is None
@@ -806,7 +833,7 @@ class MCPClient(_RequestHeaders):
         sent = headers.get(SESSION_HEADER)
         try:
             with self._http.stream(
-                "POST", f"{self._base_url}/mcp", json=envelope, headers=headers
+                "POST", self._endpoint, json=envelope, headers=headers
             ) as resp:
                 expired = self._expired(sent, resp)
                 if expired is not None:
@@ -843,7 +870,7 @@ class MCPClient(_RequestHeaders):
         headers = self._headers(auth=True)
         try:
             self._http.post(
-                f"{self._base_url}/mcp", json=envelope, headers=headers
+                self._endpoint, json=envelope, headers=headers
             )
         except httpx.HTTPError:
             pass

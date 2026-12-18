@@ -144,10 +144,12 @@ entry-point group (see `docs/writing-a-handler.md` in the repo).
 ### Federated upstream MCP servers
 
 `--targets targets.toml` (or `LIMINAL_TARGETS`) adds upstream MCP servers. Each
-`[[target]]` has a `name` (its tools appear as `<name>.<tool>`) and an `address` (base
-URL without `/mcp`). The file should start with `config_version = 1`. Only `transport =
-"http"` is served; stdio entries validate but are refused at startup. Works in every
-auth mode.
+`[[target]]` has a `name` (its tools appear as `<name>.<tool>`) and a `url`, the server's
+MCP endpoint, which is called exactly as written (`https://host/mcp`, or any other path
+the server uses, such as `https://host/mcp/reports`). The older `address` key, a base URL
+that gets `/mcp` appended, still works and is deprecated; a target sets one of the two.
+The file should start with `config_version = 1`. Only `transport = "http"` is served;
+stdio entries validate but are refused at startup. Works in every auth mode.
 
 - `trust` defaults to `untrusted`: liminal scans the upstream's tool catalog for
   injection text and hidden Unicode (`on_untrusted = "flag" | "strip" | "block"`) and

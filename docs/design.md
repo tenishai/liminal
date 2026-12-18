@@ -353,12 +353,12 @@ config_version = 1          # recommended (absent loads with a warning); any val
 # Minimal http target — the common case (two keys required)
 [[target]]
 name    = "jira"
-address = "https://jira-mcp.internal"
+url = "https://jira-mcp.internal/mcp"
 
 # Fuller example — bearer-auth, trusted, with untrusted-tool policy
 [[target]]
 name        = "github"
-address     = "https://github-mcp.internal"
+url         = "https://github-mcp.internal/mcp"
 auth_method = "bearer"
 bearer_token = "ghp_xxxxxxxxxxxxxxxxxxxx"
 trust       = "trusted"
@@ -370,7 +370,7 @@ identity    = "forward"     # forward caller persona as x-liminal-persona header
 # ATLASSIAN_BASIC="svc@example.com:<api_token>" (readable form, not encoded).
 [[target]]
 name             = "atlassian"
-address          = "https://atlassian-mcp.example.com/v1"   # the upstream's /v1/mcp, minus /mcp
+url              = "https://atlassian-mcp.example.com/v1/mcp"
 auth_method      = "bearer"
 auth_scheme      = "basic"
 bearer_token_env = "ATLASSIAN_BASIC"
@@ -379,7 +379,7 @@ bearer_token_env = "ATLASSIAN_BASIC"
 # reads X-MCP-Readonly to restrict itself server-side.
 [[target]]
 name         = "github-readonly"
-address      = "https://api.githubcopilot.com"
+url          = "https://api.githubcopilot.com/mcp"
 auth_method  = "bearer"
 bearer_token = "ghp_xxxxxxxxxxxxxxxxxxxx"
 
@@ -391,7 +391,7 @@ X-MCP-Readonly = "true"
 # its own upstream session, opened with its own credential.
 [[target]]
 name           = "vendor"
-address        = "https://vendor-mcp.example.com"
+url            = "https://vendor-mcp.example.com/mcp"
 auth_method    = "service-token"
 credential_key = "VENDOR_TOKEN"
 session        = "per-persona"
@@ -401,7 +401,7 @@ session        = "per-persona"
 # persona makes, carries the gateway's shared pair from its env.
 [[target]]
 name           = "datadog-mcp"
-address        = "https://mcp.us3.datadoghq.com/v1"
+url            = "https://mcp.us3.datadoghq.com/v1/mcp"
 auth_method    = "service-headers"
 session        = "per-persona"
 required_scope = "datadog:read"
@@ -418,7 +418,7 @@ DD_APPLICATION_KEY = "DD_APP_KEY"
 # the credential on Authorization, which catalog_headers_env may not set.
 [[target]]
 name                   = "github-mcp"
-address                = "https://api.githubcopilot.com"
+url                    = "https://api.githubcopilot.com/mcp"
 auth_method            = "service-token"
 credential_key         = "GITHUB_TOKEN"
 session                = "per-persona"
@@ -437,7 +437,7 @@ X-MCP-Readonly = "true"
 # earlier revision of this doc shipped exactly that and did not load.
 [[target]]
 name    = "jira-scoped"
-address = "https://jira-mcp.internal"
+url = "https://jira-mcp.internal/mcp"
 
 [target.tool_scopes]
 "search"       = "jira:read"
@@ -450,7 +450,7 @@ address = "https://jira-mcp.internal"
 # grant holding `confluence:use`.
 [[target]]
 name           = "confluence"
-address        = "https://confluence-mcp.internal"
+url            = "https://confluence-mcp.internal/mcp"
 required_scope = "confluence:use"
 
 [target.tool_scopes]
@@ -462,7 +462,8 @@ required_scope = "confluence:use"
 | Key | Required | Default | Notes |
 |-----|----------|---------|-------|
 | `name` | yes | — | Namespace / authz key; becomes the `{name}.{tool}` prefix. No `.` allowed. |
-| `address` | yes (http) | — | Upstream base URL, **without** `/mcp`: the client appends it, so `https://host/mcp` would post to `/mcp/mcp`. |
+| `url` | yes (http) | — | The upstream's MCP endpoint, called exactly as written. Nothing is appended or stripped, so a server on any path works: `https://host/mcp`, `https://host/v1/mcp`, `https://host/mcp/reports`. |
+| `address` | no | — | Deprecated; use `url`. A base URL **without** `/mcp`: `/mcp` is appended, so `https://host/mcp` would post to `/mcp/mcp`. Still read, so existing files and stored live targets keep working, and loading one logs the `url` that says the same. A target may not set both. |
 | `transport` | no | `"http"` | `"http"` or `"stdio"`. |
 | `command` | yes (stdio) | — | argv list for the spawned stdio child. |
 | `trust` | no | `"untrusted"` | `"trusted"` or `"untrusted"`. |

@@ -190,6 +190,11 @@ async def test_a_live_target_comes_back_at_the_next_boot_unless_the_file_took_it
             ptok = _mint(kp, iss="rd-cabal", persona="ops", sub="ops-1")
             assert (await client.put("/admin/targets/dd", json=SPEC, headers=_hdr(ptok))).status_code == 200
             await client.put("/admin/targets/shadow", json=SPEC, headers=_hdr(ptok))
+            # a target given by its exact url is stored and listed as written
+            by_url = {**{k: v for k, v in SPEC.items() if k != "address"}, "url": "http://upstream.test/mcp/reports"}
+            assert (await client.put("/admin/targets/reports", json=by_url, headers=_hdr(ptok))).status_code == 200
+            both = await client.put("/admin/targets/both", json={**SPEC, "url": "http://upstream.test/mcp"}, headers=_hdr(ptok))
+            assert both.status_code == 422 and "not both" in both.json()["detail"]
     store.close()
     # Second boot: a fresh controller over the same database, and the file now holds "shadow".
     live2 = LiveTargets(LiveTargetStore(str(tmp_path / "policy.db")), http_client_factory=lambda: _client(_responder()))
@@ -200,6 +205,9 @@ async def test_a_live_target_comes_back_at_the_next_boot_unless_the_file_took_it
             ptok = _mint(kp2, iss="rd-cabal", persona="ops", sub="ops-1")
             listed = {t["name"]: t for t in (await client.get("/admin/targets", headers=_hdr(ptok))).json()["targets"]}
             assert listed["dd"]["source"] == "live" and listed["dd"]["status"] == "ready", listed
+            assert listed["reports"]["status"] == "ready", listed
+            assert listed["reports"]["spec"]["url"] == "http://upstream.test/mcp/reports"
+            assert "address" not in listed["reports"]["spec"]
             assert listed["shadow"]["source"] == "file", "the file's target won; the stored row was left alone"
             assert (await client.get("/healthz")).json()["targets"]["dd"] == "ready"
     store2.close()

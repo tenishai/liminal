@@ -44,7 +44,7 @@ upstream (``session = "per-persona"``, liminal#172) gets the same guarantee
 for ``Mcp-Session-Id`` by structure: each persona has its own client object
 holding its own session id, and the catalog fetch has another. And because this
 gateway holds credentials for its targets, its pod's egress should be
-allowlisted to exactly the declared target addresses (liminal#80).
+allowlisted to exactly the declared target URLs (liminal#80).
 """
 
 from __future__ import annotations
@@ -408,7 +408,7 @@ class HttpTarget(Target):
         token_provider: Callable[[], str] | None = None,
     ) -> AsyncMCPClient:
         return AsyncMCPClient(
-            base_url=self.spec.address,
+            url=self.spec.endpoint,
             token_provider=token_provider or self._base_token_provider,
             http_client=self._http_client,
             client_name=self.spec.client_name,

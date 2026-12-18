@@ -726,26 +726,71 @@ async def test_transport_failure_with_an_empty_httpx_message_still_says_what() -
     assert result.error == "upstream 'upstream' transport error: ReadTimeout"
 
 
-# ---- #69: a target address is a base URL ----------------------------------
+# ---- a target's url is called as written; address is the older form --------
 
 
-@pytest.mark.asyncio
-async def test_the_client_appends_mcp_to_the_address() -> None:
-    """The reason the docs must not put /mcp in `address`: the client adds it."""
+async def _paths_called(spec: TargetSpec) -> set[str]:
+    """Every path a target's requests went to, startup to shutdown, with one
+    tool call in a per-persona session so the session DELETE is among them."""
     captured: list[str] = []
     ok = _responder()
 
+    methods: list[str] = []
+
     def respond(request: httpx.Request) -> httpx.Response:
         captured.append(request.url.path)
-        return ok(request)
+        if request.method == "DELETE":
+            methods.append("DELETE")
+            return httpx.Response(200)
+        method = json.loads(request.read()).get("method")
+        methods.append(method)
+        if method.startswith("notifications/"):
+            return httpx.Response(202)
+        resp = ok(request)
+        if method == "initialize":
+            resp.headers["Mcp-Session-Id"] = "s-1"
+        return resp
 
-    target = HttpTarget(_http_spec(address="http://test/base"), http_client=_client(respond))
+    target = HttpTarget(spec, http_client=_client(respond))
     await target.startup()
+    ctx = Context(identity="x", agent_name="x", credentials={}, issuer="https://cabal.example")
+    result = await target.dispatch("search", {"q": "abc"}, ctx)
     await target.shutdown()
-    assert captured and set(captured) == {"/base/mcp"}
+    assert result.is_error is False
+    # a call, a notification and a session close all went out
+    assert {"tools/call", "notifications/initialized", "DELETE"} <= set(methods), methods
+    return set(captured)
 
 
-def test_no_documented_target_address_ends_in_mcp() -> None:
+@pytest.mark.asyncio
+async def test_a_url_is_called_exactly_as_written() -> None:
+    """Contract: `url` is the endpoint. Nothing is appended, so a server on a
+    path of its own is reachable, for calls, notifications and session close."""
+    spec = _http_spec(address="", url="http://test/mcp/reports", session="per-persona")
+    assert await _paths_called(spec) == {"/mcp/reports"}
+
+
+@pytest.mark.asyncio
+async def test_an_address_still_gets_mcp_appended() -> None:
+    """Contract: targets written before `url` (files and stored live targets)
+    call the same endpoint they always did (#69)."""
+    spec = _http_spec(address="http://test/base", session="per-persona")
+    assert await _paths_called(spec) == {"/base/mcp"}
+
+
+def test_an_http_target_takes_url_or_address_never_both_or_neither() -> None:
+    with pytest.raises(TargetConfigError, match="not both"):
+        TargetSpec(name="x", url="https://x/mcp", address="https://x").validate()
+    with pytest.raises(TargetConfigError, match="requires a url"):
+        TargetSpec(name="x").validate()
+    for bad in ("x/mcp", "ftp://x/mcp", "https://", " https://x/mcp", "https://x/mcp#frag"):
+        with pytest.raises(TargetConfigError, match="url"):
+            TargetSpec(name="x", url=bad).validate()
+
+
+def test_documented_targets_use_url() -> None:
+    """The docs teach `url`; a leftover `address` example must not end in /mcp,
+    which would post to /mcp/mcp (#69)."""
     import re
 
     root = pathlib.Path(__file__).resolve().parents[1]
@@ -754,15 +799,15 @@ def test_no_documented_target_address_ends_in_mcp() -> None:
         root / "src" / "liminal" / "target" / "config.py",
         *sorted((root / "docs").rglob("*.md")),
     ]
-    pattern = re.compile(r'^\s*address\s*=\s*"([^"]+)"', re.MULTILINE)
     seen = 0
     for path in sources:
-        for addr in pattern.findall(path.read_text()):
-            seen += 1
+        text = path.read_text()
+        seen += len(re.findall(r'^\s*url\s*=\s*"https?://[^"]+"', text, re.MULTILINE))
+        for addr in re.findall(r'^\s*address\s*=\s*"([^"]+)"', text, re.MULTILINE):
             assert not addr.rstrip("/").endswith("/mcp"), (
                 f"{path.relative_to(root)}: address {addr!r} would post to /mcp/mcp"
             )
-    assert seen, "no documented `address = ...` examples found"
+    assert seen, "no documented `url = ...` examples found"
 
 
 # ---- liminal#129: an upstream's Mcp-Session-Id never rides other calls -------
