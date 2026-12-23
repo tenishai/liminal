@@ -2,7 +2,7 @@
 card: arch-card:liminal-targets
 updated: 2026-12-23
 anchor: src/liminal/dispatch/multiplexer.py sha=49d3ff34623d81034881ab9bc00c9cce18b10970
-anchor: src/liminal/target/http.py sha=9658afc2c30b637a710eaaa24fe4062870d1fd42
+anchor: src/liminal/target/http.py sha=f2d832fb61c2f555148cdce94a7946fbe2cbbbf8
 anchor: src/liminal/target/mask.py sha=b1bafadf371d5c98ce1c1c696ef01601f15fa7cf
 anchor: src/liminal/target/catalog_tokens.py sha=1bbc33f255ec4a2cd9b9fc47e5d9770284b90736
 anchor: src/liminal/target/config.py sha=169784887b8420eb4e522aedd47bbff0d4d041fb

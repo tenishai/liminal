@@ -24,7 +24,7 @@ identity. It folds in three things the old proxy lacked or did unsafely:
     persona's token or headers, the static bearer, catalog headers and token)
     is replaced with ``[redacted]`` in the result and in upstream error text,
     in its common encoded forms too (``target/mask.py``), before framing and
-    again after it, and in a 5xx body before the body is cut to 200 chars.
+    again after it, and in a 4xx or 5xx body before the body is cut to 200 chars.
 
 Failure modes stay explicit (No Silent Failures): ANY failed catalog fetch
 — startup or periodic refresh — sets a ``catalog_status`` the health surface
