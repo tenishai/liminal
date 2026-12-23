@@ -581,13 +581,13 @@ and the JSON-RPC result carries the same fact out of band:
 - **Error text is framed too.** Since liminal#66 a failed result's reason is appended to
   the content the agent sees, so an error string is an injection surface exactly like a
   result is — and `MCPRemoteError.message` is the upstream's own JSON-RPC error text,
-  while `MCPTransportError` embeds `resp.text` for a 5xx. On an untrusted target the
+  while `MCPTransportError` embeds `resp.text` for a 4xx or 5xx. On an untrusted target the
   upstream half goes inside the envelope and `.error` keeps only liminal's own
   description.
 - **Credentials are masked first, on every tier (#261).** Before framing, and again
   after it, the call's own credential values and their encoded forms become
   `[redacted]` in result content and upstream error text, trusted targets included. A
-  5xx body is masked whole before it is cut to 200 characters. See `target/mask.py`.
+  4xx or 5xx body is masked whole before it is cut to 200 characters. See `target/mask.py`.
 - A message liminal produces **without ever touching upstream output** is not framed —
   `"target not started"` is that case, since no request was made. The envelope means "an
   upstream wrote this", and diluting it would make it useless.

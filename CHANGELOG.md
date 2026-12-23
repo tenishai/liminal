@@ -8,11 +8,21 @@ Each line cites the pull request that made the change.
 
 ### Security
 
-- **Credentials liminal sends to an HTTP target are masked out of what comes back** (#261). An upstream that echoed request headers, or a 5xx debug page, could hand the agent the persona's token. The per-call service-token or service-headers values, the static bearer, catalog headers and the catalog token are now replaced with `[redacted]` in the result and in upstream error text, including their base64, URL-encoded (either case of `%xx`), JSON-escaped and hex forms and the secret half of a Basic `user:secret`. A 5xx body is masked before it is cut to 200 characters, and untrusted results are masked again after hidden code points are stripped. Values under 8 characters are not masked. In-process handlers are not covered.
+- **Credentials liminal sends to an HTTP target are masked out of what comes back** (#261). An upstream that echoed request headers, or a 5xx debug page, could hand the agent the persona's token. The per-call service-token or service-headers values, the static bearer, catalog headers and the catalog token are now replaced with `[redacted]` in the result and in upstream error text, including their base64, URL-encoded (either case of `%xx`), JSON-escaped and hex forms and the secret half of a Basic `user:secret`. A 4xx or 5xx body is masked before it is cut to 200 characters, and untrusted results are masked again after hidden code points are stripped. Values under 8 characters are not masked. In-process handlers are not covered.
 
 - **`files.write` refuses `.vscode/settings.json`** without the `files:protected_writes` grant (#155). Workspace settings can name executables VS Code and its extensions run, such as a linter's `executablePath`, and Restricted Mode does not apply in a folder the user has trusted. `.vscode/launch.json` and `.vscode/extensions.json` stay writable.
 
 - **`files.write` refuses `*.code-workspace` files** without the `files:protected_writes` grant (#270). A VS Code or VSCodium workspace file carries the same `settings` and `tasks` blocks as `.vscode/`. Only the file's own name is matched, so `notes.code-workspace.md` and a directory named `x.code-workspace` stay writable.
+
+### Fixed
+
+- **An HTTP 4xx from a target is an error, not an empty result** (#281). A 4xx whose body was a JSON object was read as a success with nothing in it, so a target with a wrong URL started as `ready` with no tools, and a refused credential looked like an empty answer. It now fails with the status and body, unless the body is a JSON-RPC error, which keeps its own code and message. A reply with neither `result` nor `error` is an error on any status.
+
+- **A failed call to a target says whether it can have run** (#278). The error reads `transport error (the call was not sent)` when the connection was never made or the failed request was not the call itself, such as the handshake before it, and `transport error (the call may have run; check before retrying)` for every other failure. The words are liminal's own, outside the untrusted envelope. `MCPTransportError.may_have_run` carries the same answer for code.
+
+### Upgrading
+
+- A target that answers 4xx to the handshake or the tool list, and used to show as `ready` with no tools, now shows as `degraded`, and `/readyz` answers 503 while it does.
 
 ### Added
 

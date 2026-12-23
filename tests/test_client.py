@@ -4,6 +4,7 @@ ASGITransport. Both sync and async clients covered.
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import httpx
@@ -12,6 +13,7 @@ import pytest
 from liminal.client import (
     AsyncMCPClient,
     MCPClient,
+    MCPError,
     MCPRemoteError,
     MCPTransportError,
     Tool,
@@ -273,3 +275,71 @@ def test_sync_transport_error_is_not_self_prefixed() -> None:
     with pytest.raises(MCPTransportError) as info:
         c.list_tools()
     assert str(info.value) == "ConnectError: All connection attempts failed"
+
+
+def _sync_and_async(reply: httpx.Response):
+    """The error each client raises for ``reply``, from the same handler."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(reply.status_code, content=reply.content, headers=reply.headers)
+
+    sync = MCPClient(
+        "http://test", token_provider=lambda: "t",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    with pytest.raises(MCPError) as from_sync:
+        sync.initialize()
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            await AsyncMCPClient("http://test", token_provider=lambda: "t", http_client=http).initialize()
+
+    with pytest.raises(MCPError) as from_async:
+        asyncio.run(run())
+    return from_sync.value, from_async.value
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (404, {"detail": "Not Found"}),
+        (401, {"error": "invalid_token"}),
+        (403, {"result": {}}),
+        (400, ["bad"]),
+    ],
+)
+def test_a_4xx_is_an_error_not_an_empty_result(status: int, body: object) -> None:
+    for error in _sync_and_async(httpx.Response(status, json=body)):
+        assert isinstance(error, MCPTransportError)
+        assert error.status == status
+
+
+def test_a_4xx_that_carries_a_json_rpc_error_keeps_its_code() -> None:
+    reply = httpx.Response(400, json={"jsonrpc": "2.0", "id": 1, "error": {"code": -32600, "message": "no"}})
+    for error in _sync_and_async(reply):
+        assert isinstance(error, MCPRemoteError)
+        assert error.code == -32600
+
+
+def test_a_reply_with_neither_result_nor_error_is_an_error() -> None:
+    for error in _sync_and_async(httpx.Response(200, json={"jsonrpc": "2.0", "id": 1})):
+        assert isinstance(error, MCPTransportError)
+        assert "neither result nor error" in str(error)
+
+
+def test_the_sync_client_records_whether_the_call_can_have_run() -> None:
+    def client(failure: httpx.HTTPError) -> MCPClient:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if b'"tools/call"' in request.read():
+                raise failure
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {}})
+
+        return MCPClient(
+            "http://test", token_provider=lambda: "t",
+            http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        )
+
+    for failure, may_have_run in ((httpx.ConnectTimeout(""), False), (httpx.ReadTimeout(""), True)):
+        with pytest.raises(MCPTransportError) as info:
+            client(failure).call_tool("send", {})
+        assert info.value.may_have_run is may_have_run

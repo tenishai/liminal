@@ -24,7 +24,7 @@ identity. It folds in three things the old proxy lacked or did unsafely:
     persona's token or headers, the static bearer, catalog headers and token)
     is replaced with ``[redacted]`` in the result and in upstream error text,
     in its common encoded forms too (``target/mask.py``), before framing and
-    again after it, and in a 5xx body before the body is cut to 200 chars.
+    again after it, and in a 4xx or 5xx body before the body is cut to 200 chars.
 
 Failure modes stay explicit (No Silent Failures): ANY failed catalog fetch
 — startup or periodic refresh — sets a ``catalog_status`` the health surface
@@ -229,8 +229,12 @@ class HttpTarget(Target):
                 text = f"server {exc.status}: {body[:SERVER_ERROR_BODY_CHARS]}"
             else:
                 text = self._masked(str(exc), secrets, tool)
+            # Whether a retry could repeat the action (#278). In `reason`, so it is
+            # liminal's own text, outside the envelope on an untrusted target.
+            ran = getattr(exc, "may_have_run", True)
+            outcome = "the call may have run; check before retrying" if ran else "the call was not sent"
             return self._error_result(
-                reason=f"upstream {self.name!r} transport error",
+                reason=f"upstream {self.name!r} transport error ({outcome})",
                 upstream_text=text,
                 secrets=secrets,
                 tool=tool,
@@ -474,7 +478,7 @@ class HttpTarget(Target):
         like a successful result is. Both upstream error paths can embed
         upstream output — ``MCPRemoteError.message`` is the upstream's own
         JSON-RPC error text, and ``MCPTransportError`` embeds ``resp.text`` for
-        a 5xx — so on an UNTRUSTED target the upstream half goes inside the
+        a 4xx or 5xx — so on an UNTRUSTED target the upstream half goes inside the
         envelope and ``.error`` keeps only liminal's own description.
 
         The result stays legible per #66: the agent still gets a reason, and
@@ -646,7 +650,7 @@ class HttpTarget(Target):
             # is scoped: startup failure means zero tools (error); a refresh
             # failure keeps serving the last good catalog (warning).
             # COARSE ON THE WIRE, DETAIL IN THE LOG. `exc` embeds the
-            # upstream's own response body for a 5xx — MCPTransportError is
+            # upstream's own response body for a 4xx or 5xx — MCPTransportError is
             # built as f"server {status}: {resp.text[:200]}" — and routes.py
             # serves catalog_status VERBATIM on /healthz, which has no auth at
             # all. So interpolating it here let an UPSTREAM choose what liminal
