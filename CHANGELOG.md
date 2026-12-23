@@ -18,7 +18,7 @@ Each line cites the pull request that made the change.
 
 - **An HTTP 4xx from a target is an error, not an empty result** (#281). A 4xx whose body was a JSON object was read as a success with nothing in it, so a target with a wrong URL started as `ready` with no tools, and a refused credential looked like an empty answer. It now fails with the status and body, unless the body is a JSON-RPC error, which keeps its own code and message. A reply with neither `result` nor `error` is an error on any status.
 
-- **A failed call to a target says whether it can have run** (#278). The error reads `transport error (the call was not sent)` when the connection was never made or the session could not be opened, and `transport error (the call may have run; check before retrying)` for every other failure. The words are liminal's own, outside the untrusted envelope. `MCPTransportError.may_have_run` carries the same answer for code.
+- **A failed call to a target says whether it can have run** (#278). The error reads `transport error (the call was not sent)` when the connection was never made or the failed request was not the call itself, such as the handshake before it, and `transport error (the call may have run; check before retrying)` for every other failure. The words are liminal's own, outside the untrusted envelope. `MCPTransportError.may_have_run` carries the same answer for code.
 
 ### Upgrading
 
