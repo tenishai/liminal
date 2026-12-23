@@ -14,6 +14,16 @@ Each line cites the pull request that made the change.
 
 - **`files.write` refuses `*.code-workspace` files** without the `files:protected_writes` grant (#270). A VS Code or VSCodium workspace file carries the same `settings` and `tasks` blocks as `.vscode/`. Only the file's own name is matched, so `notes.code-workspace.md` and a directory named `x.code-workspace` stay writable.
 
+### Fixed
+
+- **An HTTP 4xx from a target is an error, not an empty result** (#281). A 4xx whose body was a JSON object was read as a success with nothing in it, so a target with a wrong URL started as `ready` with no tools, and a refused credential looked like an empty answer. It now fails with the status and body, unless the body is a JSON-RPC error, which keeps its own code and message. A reply with neither `result` nor `error` is an error on any status.
+
+- **A failed call to a target says whether it can have run** (#278). The error reads `transport error (the call was not sent)` when the connection was never made or the session could not be opened, and `transport error (the call may have run; check before retrying)` for every other failure. The words are liminal's own, outside the untrusted envelope. `MCPTransportError.may_have_run` carries the same answer for code.
+
+### Upgrading
+
+- A target that answers 4xx to the handshake or the tool list, and used to show as `ready` with no tools, now shows as `degraded`, and `/readyz` answers 503 while it does.
+
 ### Added
 
 - **A release tag publishes the package to PyPI.** `release.yml` has a `pypi` job that uploads the sdist and wheel, built at the tag and checked with `twine check --strict`, to `tenish-liminal` by Trusted Publishing, after the image and the GitHub release. Before this, a version reached PyPI only when someone uploaded it by hand.

@@ -723,7 +723,82 @@ async def test_transport_failure_with_an_empty_httpx_message_still_says_what() -
         result = await target.dispatch("search", {}, ctx)
     finally:
         await target.shutdown()
-    assert result.error == "upstream 'upstream' transport error: ReadTimeout"
+    assert result.error == (
+        "upstream 'upstream' transport error (the call may have run; check before retrying): ReadTimeout"
+    )
+
+
+# ---- #278: a failed call says whether it can have run ---------------------
+
+
+def _fails_on(method: str, how: Any, ran: list[int], armed: list[int]) -> Callable:
+    """Serve normally until ``armed``, then fail ``method``: raise ``how``, or
+    answer with it after the tool has done its work."""
+    ok = _responder()
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            return httpx.Response(200)
+        if armed and json.loads(request.read()).get("method") == method:
+            if method == "tools/call" and not isinstance(how, httpx.ConnectError):
+                ran.append(1)
+            if isinstance(how, Exception):
+                raise how
+            return how
+        reply = ok(request)
+        reply.headers["mcp-session-id"] = "s1"
+        return reply
+
+    return respond
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("trust", ["trusted", "untrusted"])
+@pytest.mark.parametrize(
+    ("session", "method", "how"),
+    [
+        ("none", "tools/call", httpx.ConnectError("refused")),
+        ("none", "tools/call", httpx.ReadTimeout("")),
+        ("none", "tools/call", httpx.ReadError("")),
+        ("none", "tools/call", httpx.Response(502, text="bad gateway")),
+        ("none", "tools/call", httpx.Response(200, text="<html>")),
+        ("per-persona", "initialize", httpx.ReadTimeout("")),
+    ],
+    ids=["refused", "timeout", "dropped", "502", "not-json", "handshake-timeout"],
+)
+async def test_a_failed_call_says_whether_it_can_have_run(trust, session, method, how) -> None:
+    ran: list[int] = []
+    armed: list[int] = []
+    target = HttpTarget(
+        _http_spec(trust=trust, session=session),
+        http_client=_client(_fails_on(method, how, ran, armed)),
+    )
+    await target.startup()
+    armed.append(1)
+    try:
+        result = await target.dispatch(
+            "search", {}, Context(identity="x", agent_name="x", credentials={})
+        )
+    finally:
+        await target.shutdown()
+    said = "the call may have run; check before retrying" if ran else "the call was not sent"
+    assert result.error.startswith(f"upstream 'upstream' transport error ({said})")
+
+
+# ---- #281: a wrong URL is not a server with no tools ----------------------
+
+
+@pytest.mark.asyncio
+async def test_a_target_whose_url_answers_404_is_not_ready() -> None:
+    target = HttpTarget(
+        _http_spec(),
+        http_client=_client(lambda r: httpx.Response(404, json={"detail": "Not Found"})),
+    )
+    await target.startup()
+    try:
+        assert target.catalog_status == "catalog fetch failed (startup)"
+    finally:
+        await target.shutdown()
 
 
 # ---- #69: a target address is a base URL ----------------------------------

@@ -3,8 +3,11 @@
 The client speaks the same JSON-RPC surface the server exposes, over plain
 JSON or Streamable-HTTP SSE responses. Errors break out into:
   - MCPTransportError    no usable JSON-RPC response: network failure (DNS,
-                         connect, 5xx), or a body that is not JSON, not a JSON
-                         object, or an event stream that ends without the reply
+                         connect), an HTTP 4xx or 5xx, or a body that is not
+                         JSON, not a JSON object, has neither ``result`` nor
+                         ``error``, or an event stream that ends without the
+                         reply. A 4xx whose body is a JSON-RPC error is an
+                         MCPRemoteError
   - MCPRemoteError       server returned a JSON-RPC error body
   - MCPError             base type, lets callers catch either flavor
 
@@ -58,12 +61,18 @@ class MCPTransportError(MCPError):
     For an HTTP error status, ``status`` and the untruncated ``body`` ride along
     beside the message (whose body part is cut to 200 characters), so a caller
     that must clean the body, such as ``HttpTarget`` masking credentials (#261),
-    can do it before the cut rather than after it."""
+    can do it before the cut rather than after it.
+
+    ``may_have_run`` is False only when the client knows no ``tools/call`` went
+    out: the connection was never made, or the failed request was another method,
+    such as the handshake before the call (#278). Every other failure leaves it
+    True, because a lost reply looks the same whether or not the tool ran."""
 
     def __init__(self, message: str, *, status: int | None = None, body: str | None = None) -> None:
         super().__init__(message)
         self.status = status
         self.body = body
+        self.may_have_run = True
 
 
 class MCPSessionExpired(MCPTransportError):
@@ -84,6 +93,10 @@ class MCPRemoteError(MCPError):
         self.code = code
         self.message = message
         self.data = data
+
+
+#: httpx failures raised before any of the request is written.
+_NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.UnsupportedProtocol)
 
 
 def _describe_http_error(exc: httpx.HTTPError) -> str:
@@ -327,8 +340,26 @@ def _server_error(resp: httpx.Response) -> MCPTransportError:
     )
 
 
+def _refusal(resp: httpx.Response) -> MCPTransportError | None:
+    """The error for a 4xx, or None when its body is a JSON-RPC error, which
+    ``_result_or_raise`` reports with the server's own code and message.
+
+    ``error`` must be an object: an OAuth refusal is ``{"error": "invalid_token"}``."""
+    if resp.status_code < 400:
+        return None
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    error = body.get("error") if isinstance(body, dict) else None
+    return None if error and isinstance(error, dict) else _server_error(resp)
+
+
 def _result_or_raise(body: dict[str, Any]) -> dict[str, Any]:
     """The ``result`` of a JSON-RPC response, or MCPRemoteError for an ``error``.
+
+    A body with neither is not a JSON-RPC response. Reading it as an empty
+    result made a wrong URL look like a server with no tools (#281).
 
     Shared by both clients and both response shapes (plain JSON and SSE), so the
     hardening below applies everywhere.
@@ -367,7 +398,9 @@ def _result_or_raise(body: dict[str, Any]) -> dict[str, Any]:
             code=code, message=msg if isinstance(msg, str) else str(msg),
             data=err.get("data"),
         )
-    return body.get("result") or {}
+    if "result" not in body:
+        raise MCPTransportError("JSON-RPC response has neither result nor error")
+    return body["result"] or {}
 
 
 class _RequestHeaders:
@@ -663,10 +696,18 @@ class AsyncMCPClient(_RequestHeaders):
                         raise _no_sse_response(rid)
                 else:
                     await resp.aread()
+                    refusal = _refusal(resp)
+                    if refusal is not None:
+                        raise refusal
                     body = _json_body(resp)
+            return _result_or_raise(body)
         except httpx.HTTPError as exc:
-            raise MCPTransportError(_describe_http_error(exc)) from exc
-        return _result_or_raise(body)
+            error = MCPTransportError(_describe_http_error(exc))
+            error.may_have_run = method == "tools/call" and not isinstance(exc, _NEVER_SENT)
+            raise error from exc
+        except MCPTransportError as exc:
+            exc.may_have_run = method == "tools/call"
+            raise
 
     async def _notify(
         self,
@@ -833,10 +874,18 @@ class MCPClient(_RequestHeaders):
                         raise _no_sse_response(rid)
                 else:
                     resp.read()
+                    refusal = _refusal(resp)
+                    if refusal is not None:
+                        raise refusal
                     body = _json_body(resp)
+            return _result_or_raise(body)
         except httpx.HTTPError as exc:
-            raise MCPTransportError(_describe_http_error(exc)) from exc
-        return _result_or_raise(body)
+            error = MCPTransportError(_describe_http_error(exc))
+            error.may_have_run = method == "tools/call" and not isinstance(exc, _NEVER_SENT)
+            raise error from exc
+        except MCPTransportError as exc:
+            exc.may_have_run = method == "tools/call"
+            raise
 
     def _notify(self, method: str, params: dict[str, Any]) -> None:
         envelope = {"jsonrpc": "2.0", "method": method, "params": params}
