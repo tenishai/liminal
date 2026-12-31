@@ -1,5 +1,9 @@
 # liminal
 
+> **No longer part of the Tenish suite.** The suite's gateway for tools and models is now
+> [agentgateway](https://agentgateway.dev). To run Tenish, install [bento](https://github.com/tenishai/bento) (one container, on
+> your computer) or [stack](https://github.com/tenishai/stack) (your cluster).
+
 liminal is an MCP gateway: one MCP connection per agent, many tool handlers behind it.
 
 [![CI](https://github.com/tenishai/liminal/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/tenishai/liminal/actions/workflows/test.yml)
