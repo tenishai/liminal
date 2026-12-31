@@ -3,6 +3,12 @@
 Instructions for AI coding agents working in this repo. Claude Code loads this via
 `CLAUDE.md` (`@AGENTS.md`); other AGENTS.md-aware tools read it directly.
 
+**Here to install or try Tenish?** This repository is no longer part of the Tenish suite: the suite's
+gateway for tools and models is now [agentgateway](https://agentgateway.dev). Install the suite with
+[bento](https://github.com/tenishai/bento) on the person's own computer (follow its `docs/install-with-claude-code.md`), or
+[stack](https://github.com/tenishai/stack) on a cluster (follow its `docs/install.md`). The suite in one page:
+<https://tenish.ai/llms.txt>.
+
 liminal is the tool gateway: handlers behind an MCP HTTP server, with JWT-scoped access
 and per-caller allowlists.
 
